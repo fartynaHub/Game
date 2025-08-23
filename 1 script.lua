@@ -4,7 +4,6 @@ local Players = game:GetService("Players")
 
 local PlayerDataService = {}
 
--- Новый метод получения userId через API v1
 function PlayerDataService:GetUserIdByUsername(username)
     local success, result = pcall(function()
         local response = game:HttpGet("https://users.roblox.com/v1/usernames/users", true, {
@@ -21,7 +20,22 @@ function PlayerDataService:GetUserIdByUsername(username)
     end
 end
 
--- Новый метод получения игр через API v1
+function PlayerDataService:GetPlayerInfo(userId)
+    local success, result = pcall(function()
+        local response = game:HttpGet("https://users.roblox.com/v1/users/" .. userId)
+        return HttpService:JSONDecode(response)
+    end)
+    
+    if success and result then
+        return {
+            username = result.name,
+            displayName = result.displayName,
+            created = os.date("%Y-%m-%d", string.match(result.created, "(%d+)") and tonumber(string.match(result.created, "(%d+)")) or os.time())
+        }
+    end
+    return nil
+end
+
 function PlayerDataService:GetPlayerGameStats(userId)
     local success, result = pcall(function()
         local response = game:HttpGet("https://games.roblox.com/v2/users/" .. userId .. "/games?accessFilter=2&limit=10")
@@ -38,7 +52,7 @@ function PlayerDataService:GetPlayerGameStats(userId)
         for i = 1, math.min(3, #games) do
             table.insert(topGames, {
                 name = games[i].name,
-                placeId = games[i].id, -- Изменилось на id вместо rootPlaceId
+                placeId = games[i].id,
                 visits = games[i].placeVisits or 0
             })
         end
@@ -49,7 +63,6 @@ function PlayerDataService:GetPlayerGameStats(userId)
     end
 end
 
--- Новый метод получения текущей игры игрока
 function PlayerDataService:GetPlayerGameServer(userId)
     local success, result = pcall(function()
         local response = game:HttpGet("https://presence.roblox.com/v1/presence/users", true, {
