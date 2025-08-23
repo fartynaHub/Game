@@ -1,130 +1,82 @@
--- StarterGui/MainUI/ScreenGui
+-- StarterGui/ScreenGui/LocalScript
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local player = Players.LocalPlayer
 local gui = player:WaitForChild("PlayerGui")
 
-local screenGui = Instance.new("ScreenGui")
-screenGui.Name = "MainInterface"
-screenGui.Parent = gui
+local screenGui = script.Parent
+local mainFrame = screenGui:FindFirstChild("MainFrame")
 
--- Фоновая рамка
-local mainFrame = Instance.new("Frame")
-mainFrame.Size = UDim2.new(0.8, 0, 0.7, 0)
-mainFrame.Position = UDim2.new(0.1, 0, 0.15, 0)
-mainFrame.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-mainFrame.BorderSizePixel = 0
-mainFrame.Parent = screenGui
+if not mainFrame then
+    warn("MainFrame not found!")
+    return
+end
 
--- Заголовок
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0.1, 0)
-title.Position = UDim2.new(0, 0, 0, 0)
-title.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-title.TextColor3 = Color3.fromRGB(255, 255, 255)
-title.Text = "Player Stats Finder"
-title.Font = Enum.Font.GothamBold
-title.TextSize = 24
-title.Parent = mainFrame
+local inputBox = mainFrame:FindFirstChild("InputBox")
+local searchButton = mainFrame:FindFirstChild("SearchButton")
+local resultsFrame = mainFrame:FindFirstChild("ResultsFrame")
+local joinButton = mainFrame:FindFirstChild("JoinButton")
 
--- Поле ввода
-local inputFrame = Instance.new("Frame")
-inputFrame.Size = UDim2.new(0.8, 0, 0.15, 0)
-inputFrame.Position = UDim2.new(0.1, 0, 0.15, 0)
-inputFrame.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
-inputFrame.BorderSizePixel = 0
-inputFrame.Parent = mainFrame
-
-local inputBox = Instance.new("TextBox")
-inputBox.Size = UDim2.new(0.7, 0, 0.6, 0)
-inputBox.Position = UDim2.new(0.05, 0, 0.2, 0)
-inputBox.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
-inputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
-inputBox.PlaceholderText = "Enter username..."
-inputBox.Font = Enum.Font.Gotham
-inputBox.TextSize = 18
-inputBox.Parent = inputFrame
-
-local searchButton = Instance.new("TextButton")
-searchButton.Size = UDim2.new(0.2, 0, 0.6, 0)
-searchButton.Position = UDim2.new(0.75, 0, 0.2, 0)
-searchButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
-searchButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-searchButton.Text = "Search"
-searchButton.Font = Enum.Font.GothamBold
-searchButton.TextSize = 18
-searchButton.Parent = inputFrame
-
--- Область результатов
-local resultsFrame = Instance.new("ScrollingFrame")
-resultsFrame.Size = UDim2.new(0.8, 0, 0.6, 0)
-resultsFrame.Position = UDim2.new(0.1, 0, 0.35, 0)
-resultsFrame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
-resultsFrame.BorderSizePixel = 0
-resultsFrame.ScrollingDirection = Enum.ScrollingDirection.Y
-resultsFrame.CanvasSize = UDim2.new(0, 0, 1.5, 0)
-resultsFrame.Parent = mainFrame
-
-local UIListLayout = Instance.new("UIListLayout")
-UIListLayout.Parent = resultsFrame
-
--- Кнопка Join (изначально скрыта)
-local joinButton = Instance.new("TextButton")
-joinButton.Size = UDim2.new(0.4, 0, 0.1, 0)
-joinButton.Position = UDim2.new(0.3, 0, 0.85, 0)
-joinButton.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
-joinButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-joinButton.Text = "JOIN GAME"
-joinButton.Font = Enum.Font.GothamBold
-joinButton.TextSize = 20
-joinButton.Visible = false
-joinButton.Parent = mainFrame
-
--- Получаем удаленные события
 local GetPlayerStatsEvent = ReplicatedStorage:WaitForChild("GetPlayerStats")
 local JoinPlayerGameEvent = ReplicatedStorage:WaitForChild("JoinPlayerGame")
 
 local currentTargetUserId = nil
 local currentPlaceId = nil
 
--- Обработчик кнопки поиска
-searchButton.MouseButton1Click:Connect(function()
-    local username = inputBox.Text
-    if username and username ~= "" then
-        GetPlayerStatsEvent:FireServer(username)
-    end
-end)
-
--- Обработчик результатов от сервера
-GetPlayerStatsEvent.OnClientEvent:Connect(function(topGames, userId)
-    -- Очищаем предыдущие результаты
+-- Функция для показа сообщения
+local function showMessage(message, color)
     for _, child in ipairs(resultsFrame:GetChildren()) do
         if child:IsA("Frame") then
             child:Destroy()
         end
     end
     
+    local messageLabel = Instance.new("TextLabel")
+    messageLabel.Size = UDim2.new(1, 0, 1, 0)
+    messageLabel.BackgroundTransparency = 1
+    messageLabel.TextColor3 = color or Color3.fromRGB(255, 255, 255)
+    messageLabel.Text = message
+    messageLabel.Font = Enum.Font.Gotham
+    messageLabel.TextSize = 18
+    messageLabel.Parent = resultsFrame
+    
+    joinButton.Visible = false
+end
+
+-- Обработчик кнопки поиска
+searchButton.MouseButton1Click:Connect(function()
+    local username = inputBox.Text:gsub("^%s*(.-)%s*$", "%1") -- Убираем пробелы
+    if username and username ~= "" then
+        showMessage("Searching...", Color3.fromRGB(255, 255, 0))
+        GetPlayerStatsEvent:FireServer(username)
+    else
+        showMessage("Please enter a username", Color3.fromRGB(255, 100, 100))
+    end
+end)
+
+-- Обработчик результатов
+GetPlayerStatsEvent.OnClientEvent:Connect(function(topGames, userId, username)
+    for _, child in ipairs(resultsFrame:GetChildren()) do
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+    end
+    
+    if not userId then
+        showMessage("User '" .. username .. "' not found", Color3.fromRGB(255, 100, 100))
+        return
+    end
+    
     if not topGames or #topGames == 0 then
-        local noResults = Instance.new("TextLabel")
-        noResults.Size = UDim2.new(1, 0, 0.2, 0)
-        noResults.BackgroundTransparency = 1
-        noResults.TextColor3 = Color3.fromRGB(255, 255, 255)
-        noResults.Text = "No games found or user doesn't exist"
-        noResults.Font = Enum.Font.Gotham
-        noResults.TextSize = 18
-        noResults.Parent = resultsFrame
-        
-        joinButton.Visible = false
+        showMessage("No games found for " .. username, Color3.fromRGB(255, 100, 100))
         return
     end
     
     currentTargetUserId = userId
     
-    -- Отображаем топ игры
     for i, game in ipairs(topGames) do
         local gameFrame = Instance.new("Frame")
         gameFrame.Size = UDim2.new(0.95, 0, 0.3, 0)
-        gameFrame.Position = UDim2.new(0.025, 0, 0, 0)
         gameFrame.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
         gameFrame.BorderSizePixel = 0
         
@@ -172,6 +124,8 @@ end)
 -- Обработчик кнопки Join
 joinButton.MouseButton1Click:Connect(function()
     if currentTargetUserId and currentPlaceId then
+        joinButton.Text = "Joining..."
+        joinButton.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
         JoinPlayerGameEvent:FireServer(currentTargetUserId, currentPlaceId)
     end
 end)
