@@ -1,0 +1,40 @@
+-- ServerScriptService/MainServer
+local Players = game:GetService("Players")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TeleportService = game:GetService("TeleportService")
+
+local PlayerDataService = require(script.Parent.PlayerDataService)
+
+-- Создаем удаленные события
+local GetPlayerStatsEvent = Instance.new("RemoteEvent")
+GetPlayerStatsEvent.Name = "GetPlayerStats"
+GetPlayerStatsEvent.Parent = ReplicatedStorage
+
+local JoinPlayerGameEvent = Instance.new("RemoteEvent")
+JoinPlayerGameEvent.Name = "JoinPlayerGame"
+JoinPlayerGameEvent.Parent = ReplicatedStorage
+
+-- Обработка запроса статистики
+GetPlayerStatsEvent.OnServerEvent:Connect(function(player, username)
+    local userId = PlayerDataService:GetUserIdByUsername(username)
+    
+    if userId then
+        local topGames = PlayerDataService:GetPlayerGameStats(userId)
+        GetPlayerStatsEvent:FireClient(player, topGames, userId)
+    else
+        GetPlayerStatsEvent:FireClient(player, {}, nil)
+    end
+end)
+
+-- Обработка запроса присоединения к игре
+JoinPlayerGameEvent.OnServerEvent:Connect(function(player, targetUserId, placeId)
+    local gameJobId = PlayerDataService:GetPlayerGameServer(targetUserId, placeId)
+    
+    if gameJobId then
+        TeleportService:TeleportToPlaceInstance(placeId, gameJobId, player)
+    else
+        -- Если не нашли конкретный сервер, телепортируем в место
+        TeleportService:Teleport(placeId, player)
+    end
+end)
