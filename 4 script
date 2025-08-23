@@ -1,0 +1,72 @@
+-- ServerScriptService/MapGenerator
+local Lighting = game:GetService("Lighting")
+local Terrain = workspace:FindFirstChildOfClass("Terrain")
+
+-- Настройка освещения
+Lighting.GlobalShadows = true
+Lighting.Brightness = 0.3
+Lighting.EnvironmentDiffuseScale = 0.5
+Lighting.EnvironmentSpecularScale = 0.5
+
+-- Создаем небо
+local sky = Instance.new("Sky")
+sky.SkyboxBk = "http://www.roblox.com/asset/?id=5598798379"
+sky.SkyboxDn = "http://www.roblox.com/asset/?id=5598798866"
+sky.SkyboxFt = "http://www.roblox.com/asset/?id=5598798379"
+sky.SkyboxLf = "http://www.roblox.com/asset/?id=5598798379"
+sky.SkyboxRt = "http://www.roblox.com/asset/?id=5598798379"
+sky.SkyboxUp = "http://www.roblox.com/asset/?id=5598798803"
+sky.Parent = Lighting
+
+-- Создаем базовый ландшафт
+if Terrain then
+    -- Очищаем существующий террейн
+    Terrain:Clear()
+    
+    -- Создаем основную плоскость
+    local size = 512
+    local position = Vector3.new(0, 0, 0)
+    Terrain:FillBlock(position, Vector3.new(size, 10, size), Enum.Material.Grass)
+    
+    -- Добавляем горы по краям
+    local mountainHeight = 50
+    for x = -size/2, size/2, 10 do
+        for z = -size/2, size/2, 10 do
+            if math.abs(x) > size/3 or math.abs(z) > size/3 then
+                local height = mountainHeight * math.noise(x/100, z/100)
+                Terrain:FillBlock(Vector3.new(x, 10, z), Vector3.new(10, height, 10), Enum.Material.Rock)
+            end
+        end
+    end
+    
+    -- Добавляем несколько деревьев
+    for i = 1, 20 do
+        local tree = Instance.new("Part")
+        tree.Size = Vector3.new(5, 15, 5)
+        tree.Position = Vector3.new(
+            math.random(-100, 100),
+            15,
+            math.random(-100, 100)
+        )
+        tree.BrickColor = BrickColor.new("Reddish brown")
+        tree.Material = Enum.Material.Wood
+        tree.Parent = workspace
+        
+        local foliage = Instance.new("Part")
+        foliage.Size = Vector3.new(10, 10, 10)
+        foliage.Position = tree.Position + Vector3.new(0, 12, 0)
+        foliage.BrickColor = BrickColor.new("Earth green")
+        foliage.Material = Enum.Material.Grass
+        foliage.Shape = Enum.PartType.Ball
+        foliage.Parent = workspace
+    end
+end
+
+-- Спавн точка
+local spawn = Instance.new("SpawnLocation")
+spawn.Size = Vector3.new(10, 1, 10)
+spawn.Position = Vector3.new(0, 11, 0)
+spawn.Enabled = true
+spawn.Transparency = 1
+spawn.CanCollide = true
+spawn.Parent = workspace
