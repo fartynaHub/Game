@@ -2,11 +2,20 @@
 local Lighting = game:GetService("Lighting")
 local Terrain = workspace:FindFirstChildOfClass("Terrain")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
+
+-- Очищаем workspace
+for _, child in ipairs(workspace:GetChildren()) do
+    if child:IsA("Model") or child:IsA("Part") and child.Name ~= "Terrain" then
+        child:Destroy()
+    end
+end
 
 -- Настройка освещения
 Lighting.GlobalShadows = true
 Lighting.Brightness = 0.3
 Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+Lighting.ClockTime = 14
 
 -- Красивое небо
 local sky = Instance.new("Sky")
@@ -18,185 +27,460 @@ sky.SkyboxRt = "rbxassetid://5598798379"
 sky.SkyboxUp = "rbxassetid://5598798803"
 sky.Parent = Lighting
 
--- Создаем основное поле
-if Terrain then
+-- Функция создания части ландшафта
+local function createTerrain()
+    if not Terrain then
+        warn("Terrain not found!")
+        return
+    end
+    
     Terrain:Clear()
     
-    -- Основное поле
-    local size = 512
-    local position = Vector3.new(0, 0, 0)
-    Terrain:FillBlock(position, Vector3.new(size, 5, size), Enum.Material.Grass)
+    -- Основное поле (трава)
+    local baseSize = 512
+    local baseHeight = 5
+    local basePosition = Vector3.new(0, 0, 0)
     
-    -- Горы по краям
-    local mountainSize = 100
-    for x = -size/2, size/2, 25 do
-        for z = -size/2, size/2, 25 do
-            if math.abs(x) > size/4 or math.abs(z) > size/4 then
-                local height = math.random(30, 80)
-                Terrain:FillBlock(Vector3.new(x, 5, z), Vector3.new(25, height, 25), Enum.Material.Rock)
+    -- Создаем основное поле по частям
+    for x = -baseSize/2, baseSize/2, 50 do
+        for z = -baseSize/2, baseSize/2, 50 do
+            local part = Instance.new("Part")
+            part.Size = Vector3.new(50, baseHeight, 50)
+            part.Position = Vector3.new(x + 25, baseHeight/2, z + 25)
+            part.BrickColor = BrickColor.new("Earth green")
+            part.Material = Enum.Material.Grass
+            part.Anchored = true
+            part.Parent = workspace
+            wait(0.01)
+        end
+    end
+    
+    -- Горы по краям (объемные)
+    local mountainBlockSize = 25
+    local mountainHeight = 80
+    
+    for x = -baseSize/2, baseSize/2, mountainBlockSize do
+        for z = -baseSize/2, baseSize/2, mountainBlockSize do
+            if math.abs(x) > baseSize/3 or math.abs(z) > baseSize/3 then
+                -- Создаем неровную поверхность гор
+                local heightVariation = math.random(-10, 10)
+                local currentHeight = mountainHeight + heightVariation
+                
+                local mountainPart = Instance.new("Part")
+                mountainPart.Size = Vector3.new(mountainBlockSize, currentHeight, mountainBlockSize)
+                mountainPart.Position = Vector3.new(x, baseHeight + currentHeight/2, z)
+                mountainPart.BrickColor = BrickColor.new("Medium stone grey")
+                mountainPart.Material = Enum.Material.Slate
+                mountainPart.Anchored = true
+                mountainPart.Parent = workspace
+                wait(0.005)
             end
         end
     end
 end
 
--- Спавн точка
-local spawn = Instance.new("SpawnLocation")
-spawn.Size = Vector3.new(10, 1, 10)
-spawn.Position = Vector3.new(0, 6, 0)
-spawn.Enabled = true
-spawn.Transparency = 1
-spawn.CanCollide = true
-spawn.Parent = workspace
-
--- Домики
-local function createHouse(position, color)
-    local house = Instance.new("Model")
-    house.Parent = workspace
+-- Функция создания дома с работающей дверью
+local function createHouse(position, houseColor, houseName)
+    local houseModel = Instance.new("Model")
+    houseModel.Name = houseName
+    houseModel.Parent = workspace
     
-    -- Основание
-    local base = Instance.new("Part")
-    base.Size = Vector3.new(20, 2, 20)
-    base.Position = position + Vector3.new(0, 1, 0)
-    base.BrickColor = BrickColor.new("Reddish brown")
-    base.Material = Enum.Material.Wood
-    base.Parent = house
+    -- Фундамент
+    local foundation = Instance.new("Part")
+    foundation.Size = Vector3.new(25, 2, 25)
+    foundation.Position = position + Vector3.new(0, 1, 0)
+    foundation.BrickColor = BrickColor.new("Reddish brown")
+    foundation.Material = Enum.Material.Wood
+    foundation.Anchored = true
+    foundation.Name = "Foundation"
+    foundation.Parent = houseModel
+    wait(0.01)
     
     -- Стены
-    local wall1 = Instance.new("Part")
-    wall1.Size = Vector3.new(20, 10, 2)
-    wall1.Position = position + Vector3.new(0, 6, -10)
-    wall1.BrickColor = BrickColor.new(color)
-    wall1.Parent = house
+    local wallColors = {
+        BrickColor.new("Sand green"),
+        BrickColor.new("Pastel blue"), 
+        BrickColor.new("Lilac"),
+        BrickColor.new("Bright yellow")
+    }
     
-    local wall2 = wall1:Clone()
-    wall2.Position = position + Vector3.new(0, 6, 10)
-    wall2.Parent = house
+    local walls = {}
+    local wallPositions = {
+        {size = Vector3.new(25, 12, 2), pos = Vector3.new(0, 7, -12.5)},
+        {size = Vector3.new(25, 12, 2), pos = Vector3.new(0, 7, 12.5)},
+        {size = Vector3.new(2, 12, 21), pos = Vector3.new(-12.5, 7, 0)},
+        {size = Vector3.new(2, 12, 21), pos = Vector3.new(12.5, 7, 0)}
+    }
     
-    local wall3 = Instance.new("Part")
-    wall3.Size = Vector3.new(2, 10, 18)
-    wall3.Position = position + Vector3.new(-10, 6, 0)
-    wall3.BrickColor = BrickColor.new(color)
-    wall3.Parent = house
-    
-    local wall4 = wall3:Clone()
-    wall4.Position = position + Vector3.new(10, 6, 0)
-    wall4.Parent = house
+    for i, wallData in ipairs(wallPositions) do
+        local wall = Instance.new("Part")
+        wall.Size = wallData.size
+        wall.Position = position + wallData.pos
+        wall.BrickColor = wallColors[(i % #wallColors) + 1]
+        wall.Material = Enum.Material.Concrete
+        wall.Anchored = true
+        wall.Name = "Wall_" .. i
+        wall.Parent = houseModel
+        walls[i] = wall
+        wait(0.01)
+    end
     
     -- Крыша
     local roof = Instance.new("Part")
-    roof.Size = Vector3.new(22, 2, 22)
-    roof.Position = position + Vector3.new(0, 11, 0)
+    roof.Size = Vector3.new(27, 2, 27)
+    roof.Position = position + Vector3.new(0, 13, 0)
     roof.BrickColor = BrickColor.new("Really red")
     roof.Material = Enum.Material.Slate
-    roof.Parent = house
+    roof.Anchored = true
+    roof.Name = "Roof"
+    roof.Parent = houseModel
+    wait(0.01)
     
-    -- Дверь
+    -- Дверь (работающая)
     local door = Instance.new("Part")
-    door.Size = Vector3.new(4, 8, 1)
-    door.Position = position + Vector3.new(0, 5, -9.5)
+    door.Size = Vector3.new(6, 8, 1)
+    door.Position = position + Vector3.new(0, 5, -12.5)
     door.BrickColor = BrickColor.new("Reddish brown")
     door.Material = Enum.Material.Wood
-    door.Parent = house
+    door.Anchored = false
+    door.Name = "Door"
+    door.Parent = houseModel
+    
+    local doorHinge = Instance.new("Part")
+    doorHinge.Size = Vector3.new(1, 1, 1)
+    doorHinge.Position = position + Vector3.new(-3, 5, -12.5)
+    doorHinge.Transparency = 1
+    doorHinge.Anchored = true
+    doorHinge.Name = "DoorHinge"
+    doorHinge.Parent = houseModel
+    
+    local doorWeld = Instance.new("WeldConstraint")
+    doorWeld.Part0 = doorHinge
+    doorWeld.Part1 = door
+    doorWeld.Parent = door
+    
+    local clickDetector = Instance.new("ClickDetector")
+    clickDetector.Parent = door
+    
+    local doorOpen = false
+    clickDetector.MouseClick:Connect(function()
+        doorOpen = not doorOpen
+        if doorOpen then
+            doorWeld.C0 = CFrame.Angles(0, math.rad(-90), 0)
+        else
+            doorWeld.C0 = CFrame.new()
+        end
+    end)
     
     -- Окно
     local window = Instance.new("Part")
-    window.Size = Vector3.new(6, 4, 1)
-    window.Position = position + Vector3.new(0, 7, 9.5)
+    window.Size = Vector3.new(8, 6, 1)
+    window.Position = position + Vector3.new(0, 8, 12.5)
     window.BrickColor = BrickColor.new("Cyan")
-    window.Transparency = 0.5
-    window.Parent = house
+    window.Transparency = 0.7
+    window.Material = Enum.Material.Glass
+    window.Anchored = true
+    window.Name = "Window"
+    window.Parent = houseModel
+    wait(0.01)
     
-    return house
-end
-
--- Создаем несколько домиков
-createHouse(Vector3.new(50, 0, 50), "Sand green")
-createHouse(Vector3.new(-50, 0, 50), "Pastel blue")
-createHouse(Vector3.new(50, 0, -50), "Lilac")
-createHouse(Vector3.new(-50, 0, -50), "Bright yellow")
-
--- Мебель для сидения
-local function createChair(position)
-    local chair = Instance.new("Part")
-    chair.Size = Vector3.new(4, 1, 4)
-    chair.Position = position
-    chair.BrickColor = BrickColor.new("Reddish brown")
-    chair.Material = Enum.Material.Wood
-    chair.Parent = workspace
+    -- Выключатель света на стене
+    local lightSwitch = Instance.new("Part")
+    lightSwitch.Size = Vector3.new(1, 2, 1)
+    lightSwitch.Position = position + Vector3.new(11.5, 6, 0)
+    lightSwitch.BrickColor = BrickColor.new("Black")
+    lightSwitch.Material = Enum.Material.Plastic
+    lightSwitch.Anchored = true
+    lightSwitch.Name = "LightSwitch"
+    lightSwitch.Parent = houseModel
     
-    local seat = Instance.new("Seat")
-    seat.Size = Vector3.new(4, 2, 4)
-    seat.Position = position + Vector3.new(0, 1.5, 0)
-    seat.BrickColor = BrickColor.new("Reddish brown")
-    seat.Parent = workspace
+    local switchDetector = Instance.new("ClickDetector")
+    switchDetector.Parent = lightSwitch
     
-    return chair
-end
-
--- Создаем стулья вокруг
-createChair(Vector3.new(20, 6, 0))
-createChair(Vector3.new(-20, 6, 0))
-createChair(Vector3.new(0, 6, 20))
-createChair(Vector3.new(0, 6, -20))
-
--- Кнопки поддержки автора (перед игроком)
-local function createDonationButton(position, text, gamepassId)
-    local button = Instance.new("Part")
-    button.Size = Vector3.new(8, 2, 4)
-    button.Position = position
-    button.BrickColor = BrickColor.new("Bright blue")
-    button.Material = Enum.Material.Neon
-    button.Anchored = true
-    button.CanCollide = true
-    button.Parent = workspace
+    -- Люстра
+    local chandelier = Instance.new("Part")
+    chandelier.Size = Vector3.new(4, 2, 4)
+    chandelier.Position = position + Vector3.new(0, 11, 0)
+    chandelier.BrickColor = BrickColor.new("Gold")
+    chandelier.Material = Enum.Material.Metal
+    chandelier.Anchored = true
+    chandelier.Name = "Chandelier"
+    chandelier.Parent = houseModel
     
-    local clickDetector = Instance.new("ClickDetector")
-    clickDetector.Parent = button
+    local light = Instance.new("PointLight")
+    light.Brightness = 5
+    light.Range = 20
+    light.Enabled = true
+    light.Color = Color3.fromRGB(255, 255, 200)
+    light.Parent = chandelier
     
-    local surfaceGui = Instance.new("SurfaceGui")
-    surfaceGui.Parent = button
-    surfaceGui.Face = Enum.NormalId.Top
-    
-    local textLabel = Instance.new("TextLabel")
-    textLabel.Size = UDim2.new(1, 0, 1, 0)
-    textLabel.BackgroundTransparency = 1
-    textLabel.TextColor3 = Color3.new(1, 1, 1)
-    textLabel.Text = text
-    textLabel.Font = Enum.Font.GothamBold
-    textLabel.TextSize = 14
-    textLabel.Parent = surfaceGui
-    
-    clickDetector.MouseClick:Connect(function()
-        game:GetService("MarketplaceService"):PromptGamePassPurchase(player, gamepassId)
+    local lightOn = true
+    switchDetector.MouseClick:Connect(function()
+        lightOn = not lightOn
+        light.Enabled = lightOn
+        lightSwitch.BrickColor = lightOn and BrickColor.new("Black") or BrickColor.new("White")
     end)
     
-    return button
+    return houseModel
 end
 
--- Создаем кнопки поддержки (замените gamepassId на реальные)
-createDonationButton(Vector3.new(0, 6, 15), "SUPPORT CREATOR\n100 Robux", 12345)
-createDonationButton(Vector3.new(0, 6, 10), "VIP PASS\n250 Robux", 67890)
-
--- Деревья
-for i = 1, 15 do
-    local tree = Instance.new("Part")
-    tree.Size = Vector3.new(6, 12, 6)
-    tree.Position = Vector3.new(
-        math.random(-150, 150),
-        12,
-        math.random(-150, 150)
-    )
-    tree.BrickColor = BrickColor.new("Reddish brown")
-    tree.Material = Enum.Material.Wood
-    tree.Parent = workspace
+-- Функция создания мебели
+local function createFurniture(houseModel, furnitureType, position, rotation)
+    local furniture = Instance.new("Part")
+    furniture.Name = furnitureType
+    furniture.Anchored = true
+    furniture.Parent = houseModel
     
-    local foliage = Instance.new("Part")
-    foliage.Size = Vector3.new(12, 12, 12)
-    foliage.Position = tree.Position + Vector3.new(0, 12, 0)
-    foliage.BrickColor = BrickColor.new("Earth green")
-    foliage.Material = Enum.Material.Grass
-    foliage.Shape = Enum.PartType.Ball
-    foliage.Parent = workspace
+    local colors = {
+        table = BrickColor.new("Reddish brown"),
+        chair = BrickColor.new("Reddish brown"), 
+        sofa = BrickColor.new("Navy blue"),
+        bed = BrickColor.new("White")
+    }
+    
+    local materials = {
+        table = Enum.Material.Wood,
+        chair = Enum.Material.Wood,
+        sofa = Enum.Material.Fabric, 
+        bed = Enum.Material.Fabric
+    }
+    
+    local sizes = {
+        table = Vector3.new(8, 2, 4),
+        chair = Vector3.new(3, 4, 3),
+        sofa = Vector3.new(6, 3, 3),
+        bed = Vector3.new(8, 2, 5)
+    }
+    
+    furniture.Size = sizes[furnitureType] or Vector3.new(4, 4, 4)
+    furniture.BrickColor = colors[furnitureType] or BrickColor.new("White")
+    furniture.Material = materials[furnitureType] or Enum.Material.Plastic
+    furniture.Position = position
+    furniture.Orientation = rotation or Vector3.new(0, 0, 0)
+    
+    return furniture
 end
 
-print("Map generated successfully!")
+-- Функция создания неподвижного человечка
+local function createStaticHumanoid(houseModel, position, poseType)
+    local humanModel = Instance.new("Model")
+    humanModel.Name = "StaticHuman_" .. poseType
+    humanModel.Parent = houseModel
+    
+    -- Тело
+    local torso = Instance.new("Part")
+    torso.Size = Vector3.new(2, 3, 1)
+    torso.Position = position
+    torso.BrickColor = BrickColor.new("Bright blue")
+    torso.Material = Enum.Material.Plastic
+    torso.Anchored = true
+    torso.Name = "Torso"
+    torso.Parent = humanModel
+    
+    -- Голова
+    local head = Instance.new("Part")
+    head.Size = Vector3.new(1.5, 1.5, 1.5)
+    head.Position = position + Vector3.new(0, 2.25, 0)
+    head.BrickColor = BrickColor.new("Bright yellow")
+    head.Material = Enum.Material.Plastic
+    head.Anchored = true
+    head.Name = "Head"
+    head.Parent = humanModel
+    
+    -- Руки и ноги в разных позах
+    local poses = {
+        sitting = {
+            leftArm = {pos = Vector3.new(-1.5, 1.5, 0), size = Vector3.new(1, 2, 1)},
+            rightArm = {pos = Vector3.new(1.5, 1.5, 0), size = Vector3.new(1, 2, 1)},
+            leftLeg = {pos = Vector3.new(-0.75, -2.5, 0), size = Vector3.new(1, 2, 1)},
+            rightLeg = {pos = Vector3.new(0.75, -2.5, 0), size = Vector3.new(1, 2, 1)}
+        },
+        drinking = {
+            leftArm = {pos = Vector3.new(-1.5, 1.5, 0), size = Vector3.new(1, 2, 1)},
+            rightArm = {pos = Vector3.new(1.5, 2, 0.5), size = Vector3.new(1, 1, 1), orientation = Vector3.new(45, 0, 0)},
+            leftLeg = {pos = Vector3.new(-0.75, -2.5, 0), size = Vector3.new(1, 2, 1)},
+            rightLeg = {pos = Vector3.new(0.75, -2.5, 0), size = Vector3.new(1, 2, 1)}
+        },
+        reading = {
+            leftArm = {pos = Vector3.new(-1.5, 2, -0.5), size = Vector3.new(1, 1, 1), orientation = Vector3.new(-45, 0, 0)},
+            rightArm = {pos = Vector3.new(1.5, 1.5, 0), size = Vector3.new(1, 2, 1)},
+            leftLeg = {pos = Vector3.new(-0.75, -2.5, 0), size = Vector3.new(1, 2, 1)},
+            rightLeg = {pos = Vector3.new(0.75, -2.5, 0), size = Vector3.new(1, 2, 1)}
+        }
+    }
+    
+    local pose = poses[poseType] or poses.sitting
+    
+    for limbName, limbData in pairs(pose) do
+        local limb = Instance.new("Part")
+        limb.Size = limbData.size
+        limb.Position = position + limbData.pos
+        limb.BrickColor = BrickColor.new("Bright blue")
+        limb.Material = Enum.Material.Plastic
+        limb.Anchored = true
+        limb.Name = limbName
+        limb.Parent = humanModel
+        
+        if limbData.orientation then
+            limb.Orientation = limbData.orientation
+        end
+    end
+    
+    -- Чашка для позы drinking
+    if poseType == "drinking" then
+        local cup = Instance.new("Part")
+        cup.Size = Vector3.new(0.5, 0.8, 0.5)
+        cup.Position = position + Vector3.new(1.5, 2.5, 0.8)
+        cup.BrickColor = BrickColor.new("White")
+        cup.Material = Enum.Material.Plastic
+        cup.Anchored = true
+        cup.Name = "Cup"
+        cup.Parent = humanModel
+    end
+    
+    -- Книга для позы reading
+    if poseType == "reading" then
+        local book = Instance.new("Part")
+        book.Size = Vector3.new(0.2, 0.8, 1)
+        book.Position = position + Vector3.new(-1.5, 2.2, -0.8)
+        book.BrickColor = BrickColor.new("Red")
+        book.Material = Enum.Material.Plastic
+        book.Anchored = true
+        book.Name = "Book"
+        book.Parent = humanModel
+    end
+    
+    return humanModel
+end
+
+-- Функция создания кнопок поддержки
+local function createDonationButtons()
+    local player = Players.LocalPlayer
+    if not player then return end
+    
+    local positions = {
+        Vector3.new(15, 6, 0),
+        Vector3.new(-15, 6, 0)
+    }
+    
+    local buttonsData = {
+        {text = "SUPPORT CREATOR\n100 Robux", gamepassId = 12345},
+        {text = "VIP PASS\n250 Robux", gamepassId = 67890}
+    }
+    
+    for i, pos in ipairs(positions) do
+        local button = Instance.new("Part")
+        button.Size = Vector3.new(8, 2, 4)
+        button.Position = pos
+        button.BrickColor = BrickColor.new("Bright blue")
+        button.Material = Enum.Material.Neon
+        button.Anchored = true
+        button.CanCollide = true
+        button.Name = "DonationButton_" .. i
+        button.Parent = workspace
+        
+        local clickDetector = Instance.new("ClickDetector")
+        clickDetector.Parent = button
+        
+        local surfaceGui = Instance.new("SurfaceGui")
+        surfaceGui.Parent = button
+        surfaceGui.Face = Enum.NormalId.Top
+        
+        local textLabel = Instance.new("TextLabel")
+        textLabel.Size = UDim2.new(1, 0, 1, 0)
+        textLabel.BackgroundTransparency = 1
+        textLabel.TextColor3 = Color3.new(1, 1, 1)
+        textLabel.Text = buttonsData[i].text
+        textLabel.Font = Enum.Font.GothamBold
+        textLabel.TextSize = 14
+        textLabel.Parent = surfaceGui
+        
+        clickDetector.MouseClick:Connect(function()
+            game:GetService("MarketplaceService"):PromptGamePassPurchase(player, buttonsData[i].gamepassId)
+        end)
+        
+        wait(0.01)
+    end
+end
+
+-- Основная функция генерации
+local function generateMap()
+    print("Starting map generation...")
+    
+    -- Создаем terrain
+    createTerrain()
+    print("Terrain created")
+    
+    -- Создаем дома с интервалами
+    local housePositions = {
+        Vector3.new(60, 0, 60),
+        Vector3.new(-60, 0, 60), 
+        Vector3.new(60, 0, -60),
+        Vector3.new(-60, 0, -60)
+    }
+    
+    local housePoses = {"sitting", "drinking", "reading", "sitting"}
+    
+    for i, pos in ipairs(housePositions) do
+        local house = createHouse(pos, "House_" .. i, i)
+        print("House " .. i .. " created")
+        
+        -- Добавляем мебель
+        createFurniture(house, "table", pos + Vector3.new(0, 2, 0))
+        createFurniture(house, "chair", pos + Vector3.new(4, 2, 0), Vector3.new(0, 90, 0))
+        createFurniture(house, "sofa", pos + Vector3.new(-5, 2, 5), Vector3.new(0, 180, 0))
+        
+        -- Добавляем человечков в разных позах
+        createStaticHumanoid(house, pos + Vector3.new(0, 2, -5), housePoses[i])
+        
+        wait(0.1)
+    end
+    
+    -- Создаем кнопки поддержки
+    createDonationButtons()
+    print("Donation buttons created")
+    
+    -- Спавн точка
+    local spawn = Instance.new("SpawnLocation")
+    spawn.Size = Vector3.new(10, 1, 10)
+    spawn.Position = Vector3.new(0, 6, 0)
+    spawn.Enabled = true
+    spawn.Transparency = 1
+    spawn.CanCollide = true
+    spawn.Parent = workspace
+    print("Spawn point created")
+    
+    -- Деревья вокруг
+    for i = 1, 20 do
+        local tree = Instance.new("Part")
+        tree.Size = Vector3.new(6, 15, 6)
+        tree.Position = Vector3.new(
+            math.random(-200, 200),
+            15,
+            math.random(-200, 200)
+        )
+        tree.BrickColor = BrickColor.new("Reddish brown")
+        tree.Material = Enum.Material.Wood
+        tree.Anchored = true
+        tree.Parent = workspace
+        
+        local foliage = Instance.new("Part")
+        foliage.Size = Vector3.new(12, 12, 12)
+        foliage.Position = tree.Position + Vector3.new(0, 15, 0)
+        foliage.BrickColor = BrickColor.new("Earth green")
+        foliage.Material = Enum.Material.Grass
+        foliage.Shape = Enum.PartType.Ball
+        foliage.Anchored = true
+        foliage.Parent = workspace
+        
+        if i % 5 == 0 then
+            wait(0.01)
+        end
+    end
+    print("Trees created")
+    
+    print("Map generation completed!")
+end
+
+-- Запускаем генерацию
+generateMap()
