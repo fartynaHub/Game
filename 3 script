@@ -1,34 +1,123 @@
 -- StarterGui/ScreenGui/LocalScript
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 local player = Players.LocalPlayer
 local gui = player:WaitForChild("PlayerGui")
 
-local screenGui = script.Parent
-local mainFrame = screenGui:FindFirstChild("MainFrame")
+-- Создаем основной GUI
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "MainInterface"
+screenGui.Parent = gui
 
-if not mainFrame then
-    warn("MainFrame not found!")
-    return
-end
+-- Кнопка поиска (справа экрана)
+local searchButton = Instance.new("TextButton")
+searchButton.Size = UDim2.new(0.1, 0, 0.08, 0)
+searchButton.Position = UDim2.new(0.9, 0, 0.02, 0)
+searchButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+searchButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+searchButton.Text = "SEARCH"
+searchButton.Font = Enum.Font.GothamBold
+searchButton.TextSize = 16
+searchButton.ZIndex = 10
+searchButton.Parent = screenGui
 
-local inputBox = mainFrame:FindFirstChild("InputBox")
-local searchButton = mainFrame:FindFirstChild("SearchButton")
-local resultsFrame = mainFrame:FindFirstChild("ResultsFrame")
-local joinButton = mainFrame:FindFirstChild("JoinButton")
+-- Основное окно (изначально скрыто)
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0.4, 0, 0.6, 0)
+mainFrame.Position = UDim2.new(0.3, 0, 0.2, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+mainFrame.BorderSizePixel = 0
+mainFrame.Visible = false
+mainFrame.Parent = screenGui
 
+-- Заголовок
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0.1, 0)
+title.Position = UDim2.new(0, 0, 0, 0)
+title.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Text = "PLAYER SEARCH"
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.Parent = mainFrame
+
+-- Поле ввода
+local inputFrame = Instance.new("Frame")
+inputFrame.Size = UDim2.new(0.9, 0, 0.12, 0)
+inputFrame.Position = UDim2.new(0.05, 0, 0.12, 0)
+inputFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+inputFrame.BorderSizePixel = 0
+inputFrame.Parent = mainFrame
+
+local inputBox = Instance.new("TextBox")
+inputBox.Size = UDim2.new(0.7, 0, 0.7, 0)
+inputBox.Position = UDim2.new(0.05, 0, 0.15, 0)
+inputBox.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+inputBox.TextColor3 = Color3.fromRGB(255, 255, 255)
+inputBox.PlaceholderText = "Enter username..."
+inputBox.Font = Enum.Font.Gotham
+inputBox.TextSize = 16
+inputBox.Parent = inputFrame
+
+local searchBtn = Instance.new("TextButton")
+searchBtn.Size = UDim2.new(0.2, 0, 0.7, 0)
+searchBtn.Position = UDim2.new(0.75, 0, 0.15, 0)
+searchBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
+searchBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+searchBtn.Text = "FIND"
+searchBtn.Font = Enum.Font.GothamBold
+searchBtn.TextSize = 14
+searchBtn.Parent = inputFrame
+
+-- Область результатов
+local resultsFrame = Instance.new("Frame")
+resultsFrame.Size = UDim2.new(0.9, 0, 0.6, 0)
+resultsFrame.Position = UDim2.new(0.05, 0, 0.26, 0)
+resultsFrame.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+resultsFrame.BorderSizePixel = 0
+resultsFrame.ClipsDescendants = true
+resultsFrame.Parent = mainFrame
+
+-- Кнопка Join (внизу)
+local joinButton = Instance.new("TextButton")
+joinButton.Size = UDim2.new(0.4, 0, 0.08, 0)
+joinButton.Position = UDim2.new(0.3, 0, 0.88, 0)
+joinButton.BackgroundColor3 = Color3.fromRGB(0, 200, 0)
+joinButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+joinButton.Text = "JOIN GAME"
+joinButton.Font = Enum.Font.GothamBold
+joinButton.TextSize = 16
+joinButton.Visible = false
+joinButton.Parent = mainFrame
+
+-- Кнопка закрытия
+local closeButton = Instance.new("TextButton")
+closeButton.Size = UDim2.new(0.08, 0, 0.08, 0)
+closeButton.Position = UDim2.new(0.92, 0, 0, 0)
+closeButton.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeButton.Text = "X"
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 16
+closeButton.Parent = mainFrame
+
+-- Получаем удаленные события
 local GetPlayerStatsEvent = ReplicatedStorage:WaitForChild("GetPlayerStats")
 local JoinPlayerGameEvent = ReplicatedStorage:WaitForChild("JoinPlayerGame")
 
 local currentTargetUserId = nil
 local currentPlaceId = nil
+local isExpanded = false
 
--- Функция для показа сообщения
+-- Функции анимации
+local function toggleGUI(show)
+    mainFrame.Visible = show
+end
+
 local function showMessage(message, color)
     for _, child in ipairs(resultsFrame:GetChildren()) do
-        if child:IsA("Frame") then
-            child:Destroy()
-        end
+        child:Destroy()
     end
     
     local messageLabel = Instance.new("TextLabel")
@@ -37,15 +126,23 @@ local function showMessage(message, color)
     messageLabel.TextColor3 = color or Color3.fromRGB(255, 255, 255)
     messageLabel.Text = message
     messageLabel.Font = Enum.Font.Gotham
-    messageLabel.TextSize = 18
+    messageLabel.TextSize = 16
     messageLabel.Parent = resultsFrame
     
     joinButton.Visible = false
 end
 
--- Обработчик кнопки поиска
+-- Обработчики кнопок
 searchButton.MouseButton1Click:Connect(function()
-    local username = inputBox.Text:gsub("^%s*(.-)%s*$", "%1") -- Убираем пробелы
+    toggleGUI(true)
+end)
+
+closeButton.MouseButton1Click:Connect(function()
+    toggleGUI(false)
+end)
+
+searchBtn.MouseButton1Click:Connect(function()
+    local username = inputBox.Text:gsub("^%s*(.-)%s*$", "%1")
     if username and username ~= "" then
         showMessage("Searching...", Color3.fromRGB(255, 255, 0))
         GetPlayerStatsEvent:FireServer(username)
@@ -55,30 +152,114 @@ searchButton.MouseButton1Click:Connect(function()
 end)
 
 -- Обработчик результатов
-GetPlayerStatsEvent.OnClientEvent:Connect(function(topGames, userId, username)
+GetPlayerStatsEvent.OnClientEvent:Connect(function(data)
     for _, child in ipairs(resultsFrame:GetChildren()) do
-        if child:IsA("Frame") then
-            child:Destroy()
-        end
+        child:Destroy()
     end
     
-    if not userId then
-        showMessage("User '" .. username .. "' not found", Color3.fromRGB(255, 100, 100))
+    if not data.success then
+        showMessage("User not found", Color3.fromRGB(255, 100, 100))
         return
     end
     
-    if not topGames or #topGames == 0 then
-        showMessage("No games found for " .. username, Color3.fromRGB(255, 100, 100))
-        return
-    end
+    currentTargetUserId = data.userId
     
-    currentTargetUserId = userId
+    -- Основная информация
+    local mainInfoFrame = Instance.new("Frame")
+    mainInfoFrame.Size = UDim2.new(1, 0, 0.3, 0)
+    mainInfoFrame.BackgroundTransparency = 1
+    mainInfoFrame.Parent = resultsFrame
     
-    for i, game in ipairs(topGames) do
+    -- Аватар (заглушка)
+    local avatarFrame = Instance.new("Frame")
+    avatarFrame.Size = UDim2.new(0.2, 0, 0.8, 0)
+    avatarFrame.Position = UDim2.new(0.05, 0, 0.1, 0)
+    avatarFrame.BackgroundColor3 = Color3.fromRGB(60, 60, 60)
+    avatarFrame.Parent = mainInfoFrame
+    
+    local avatarText = Instance.new("TextLabel")
+    avatarText.Size = UDim2.new(1, 0, 1, 0)
+    avatarText.BackgroundTransparency = 1
+    avatarText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    avatarText.Text = "Avatar"
+    avatarText.Font = Enum.Font.Gotham
+    avatarText.TextSize = 12
+    avatarText.Parent = avatarFrame
+    
+    -- Информация об игроке
+    local infoFrame = Instance.new("Frame")
+    infoFrame.Size = UDim2.new(0.7, 0, 0.8, 0)
+    infoFrame.Position = UDim2.new(0.3, 0, 0.1, 0)
+    infoFrame.BackgroundTransparency = 1
+    infoFrame.Parent = mainInfoFrame
+    
+    local usernameText = Instance.new("TextLabel")
+    usernameText.Size = UDim2.new(1, 0, 0.3, 0)
+    usernameText.BackgroundTransparency = 1
+    usernameText.TextColor3 = Color3.fromRGB(255, 255, 255)
+    usernameText.Text = "@" .. data.playerInfo.username
+    usernameText.Font = Enum.Font.GothamBold
+    usernameText.TextSize = 16
+    usernameText.TextXAlignment = Enum.TextXAlignment.Left
+    usernameText.Parent = infoFrame
+    
+    local displayNameText = Instance.new("TextLabel")
+    displayNameText.Size = UDim2.new(1, 0, 0.3, 0)
+    displayNameText.Position = UDim2.new(0, 0, 0.3, 0)
+    displayNameText.BackgroundTransparency = 1
+    displayNameText.TextColor3 = Color3.fromRGB(200, 200, 200)
+    displayNameText.Text = data.playerInfo.displayName
+    displayNameText.Font = Enum.Font.Gotham
+    displayNameText.TextSize = 14
+    displayNameText.TextXAlignment = Enum.TextXAlignment.Left
+    displayNameText.Parent = infoFrame
+    
+    local createdText = Instance.new("TextLabel")
+    createdText.Size = UDim2.new(1, 0, 0.3, 0)
+    createdText.Position = UDim2.new(0, 0, 0.6, 0)
+    createdText.BackgroundTransparency = 1
+    createdText.TextColor3 = Color3.fromRGB(150, 150, 150)
+    createdText.Text = "Created: " .. data.playerInfo.created
+    createdText.Font = Enum.Font.Gotham
+    createdText.TextSize = 12
+    createdText.TextXAlignment = Enum.TextXAlignment.Left
+    createdText.Parent = infoFrame
+    
+    -- Кнопка расширения
+    local expandButton = Instance.new("TextButton")
+    expandButton.Size = UDim2.new(0.1, 0, 0.2, 0)
+    expandButton.Position = UDim2.new(0.9, 0, 0.4, 0)
+    expandButton.BackgroundTransparency = 1
+    expandButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+    expandButton.Text = ">"
+    expandButton.Font = Enum.Font.GothamBold
+    expandButton.TextSize = 20
+    expandButton.Parent = mainInfoFrame
+    
+    -- Топ игры
+    local gamesFrame = Instance.new("Frame")
+    gamesFrame.Size = UDim2.new(1, 0, 0.6, 0)
+    gamesFrame.Position = UDim2.new(0, 0, 0.4, 0)
+    gamesFrame.BackgroundTransparency = 1
+    gamesFrame.Visible = false
+    gamesFrame.Parent = resultsFrame
+    
+    local gamesTitle = Instance.new("TextLabel")
+    gamesTitle.Size = UDim2.new(1, 0, 0.15, 0)
+    gamesTitle.BackgroundTransparency = 1
+    gamesTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+    gamesTitle.Text = "TOP PLAYED GAMES:"
+    gamesTitle.Font = Enum.Font.GothamBold
+    gamesTitle.TextSize = 14
+    gamesTitle.Parent = gamesFrame
+    
+    for i, game in ipairs(data.topGames) do
         local gameFrame = Instance.new("Frame")
-        gameFrame.Size = UDim2.new(0.95, 0, 0.3, 0)
-        gameFrame.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+        gameFrame.Size = UDim2.new(0.95, 0, 0.25, 0)
+        gameFrame.Position = UDim2.new(0.025, 0, 0.15 + (i-1)*0.27, 0)
+        gameFrame.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
         gameFrame.BorderSizePixel = 0
+        gameFrame.Parent = gamesFrame
         
         local gameName = Instance.new("TextLabel")
         gameName.Size = UDim2.new(0.7, 0, 0.6, 0)
@@ -86,45 +267,50 @@ GetPlayerStatsEvent.OnClientEvent:Connect(function(topGames, userId, username)
         gameName.BackgroundTransparency = 1
         gameName.TextColor3 = Color3.fromRGB(255, 255, 255)
         gameName.Text = game.name
-        gameName.Font = Enum.Font.GothamBold
-        gameName.TextSize = 18
+        gameName.Font = Enum.Font.Gotham
+        gameName.TextSize = 14
         gameName.TextXAlignment = Enum.TextXAlignment.Left
         gameName.Parent = gameFrame
         
-        local playTime = Instance.new("TextLabel")
-        playTime.Size = UDim2.new(0.7, 0, 0.4, 0)
-        playTime.Position = UDim2.new(0.05, 0, 0.5, 0)
-        playTime.BackgroundTransparency = 1
-        playTime.TextColor3 = Color3.fromRGB(200, 200, 200)
-        playTime.Text = "Visits: " .. tostring(game.visits)
-        playTime.Font = Enum.Font.Gotham
-        playTime.TextSize = 14
-        playTime.TextXAlignment = Enum.TextXAlignment.Left
-        playTime.Parent = gameFrame
+        local visitsText = Instance.new("TextLabel")
+        visitsText.Size = UDim2.new(0.7, 0, 0.4, 0)
+        visitsText.Position = UDim2.new(0.05, 0, 0.5, 0)
+        visitsText.BackgroundTransparency = 1
+        visitsText.TextColor3 = Color3.fromRGB(200, 200, 200)
+        visitsText.Text = "Visits: " .. game.visits
+        visitsText.Font = Enum.Font.Gotham
+        visitsText.TextSize = 12
+        visitsText.TextXAlignment = Enum.TextXAlignment.Left
+        visitsText.Parent = gameFrame
         
         local selectButton = Instance.new("TextButton")
         selectButton.Size = UDim2.new(0.2, 0, 0.6, 0)
         selectButton.Position = UDim2.new(0.75, 0, 0.2, 0)
         selectButton.BackgroundColor3 = Color3.fromRGB(0, 120, 215)
         selectButton.TextColor3 = Color3.fromRGB(255, 255, 255)
-        selectButton.Text = "Select"
+        selectButton.Text = "SELECT"
         selectButton.Font = Enum.Font.Gotham
-        selectButton.TextSize = 14
+        selectButton.TextSize = 12
         selectButton.Parent = gameFrame
         
         selectButton.MouseButton1Click:Connect(function()
             currentPlaceId = game.placeId
-            joinButton.Visible = true
+            joinButton.Visible = data.isPlaying
         end)
-        
-        gameFrame.Parent = resultsFrame
     end
+    
+    expandButton.MouseButton1Click:Connect(function()
+        isExpanded = not isExpanded
+        expandButton.Text = isExpanded and "∨" or ">"
+        gamesFrame.Visible = isExpanded
+    end)
+    
+    joinButton.Visible = data.isPlaying
 end)
 
--- Обработчик кнопки Join
 joinButton.MouseButton1Click:Connect(function()
     if currentTargetUserId and currentPlaceId then
-        joinButton.Text = "Joining..."
+        joinButton.Text = "JOINING..."
         joinButton.BackgroundColor3 = Color3.fromRGB(0, 100, 0)
         JoinPlayerGameEvent:FireServer(currentTargetUserId, currentPlaceId)
     end
